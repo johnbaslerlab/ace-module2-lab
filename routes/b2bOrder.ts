@@ -13,10 +13,52 @@ import { challenges } from '../data/datacache'
 import * as security from '../lib/insecurity'
 import * as utils from '../lib/utils'
 
+function hasBlockedPatterns (input: string): boolean {
+  if (typeof input !== 'string') return false
+
+  // Block backslash and square brackets to prevent escapes and bracket notation
+  if (input.includes('\\') || input.includes('[') || input.includes(']')) {
+    return true
+  }
+
+  const lowercaseInput = input.toLowerCase()
+  const blockedWords = [
+    'constructor',
+    'prototype',
+    '__proto__',
+    'process',
+    'require',
+    'function',
+    'global',
+    'window',
+    'exec',
+    'spawn',
+    'child_process',
+    'object',
+    'eval',
+    'reflect',
+    'proxy',
+    'mainmodule',
+    'defineproperty',
+    'defineproperties',
+    'this',
+    'arguments',
+    'symbol',
+    'getprototypeof',
+    'getownproperty'
+  ]
+
+  return blockedWords.some(word => lowercaseInput.includes(word))
+}
+
 export function b2bOrder () {
   return ({ body }: Request, res: Response, next: NextFunction) => {
     if (utils.isChallengeEnabled(challenges.rceChallenge) || utils.isChallengeEnabled(challenges.rceOccupyChallenge)) {
       const orderLinesData = body.orderLinesData || ''
+      if (hasBlockedPatterns(orderLinesData)) {
+        res.status(400).json({ status: 'error', data: 'Malicious activity detected.' })
+        return
+      }
       try {
         const sandbox = { safeEval, orderLinesData }
         vm.createContext(sandbox)
